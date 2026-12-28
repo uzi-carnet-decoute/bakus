@@ -1,0 +1,35 @@
+# Bakus vit ici, sur bakus.app. Le code et les robots sont dans uzi-carnet-decoute.github.io : ce robot en fait la copie.
+# Ne rien modifier à la main ici : ce serait écrasé à la copie suivante.
+name: Copie de Bakus
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '41 */6 * * *'
+permissions:
+  contents: write
+  pages: write
+concurrency: copie
+jobs:
+  copie:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: uzi-carnet-decoute/uzi-carnet-decoute.github.io
+          path: .source
+      - name: Copier, puis enregistrer s'il y a du nouveau
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test -s .source/index.html && test -s .source/uzi.js
+          rsync -a --delete --exclude=/.git --exclude=/.github --exclude=/.source --exclude=/.gitattributes --exclude=/CNAME --exclude=/coach .source/ ./
+          rm -rf .source
+          git add -A
+          git diff --cached --quiet && exit 0
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -qm 'Copie de Bakus'
+          git pull -q --rebase && git push -q
+          gh api -X POST "repos/${{ github.repository }}/pages/builds" >/dev/null || true
